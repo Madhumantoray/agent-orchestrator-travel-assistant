@@ -1,4 +1,4 @@
-"""Orchestrator: runs a chain of Sequential and Parallel steps over an immutable Context."""
+"""Runs a chain of Sequential and Parallel steps over a Context."""
 from __future__ import annotations
 
 import asyncio
@@ -22,10 +22,10 @@ class Sequential:
 
 @dataclass(frozen=True)
 class Parallel:
-    """Independent agents run concurrently from the SAME input context.
+    """Agents that run at the same time on the same input context.
 
-    Best-effort: failures are recorded on the context, they do not abort the step.
-    Whether zero successes is fatal is decided by the next agent (the Aggregator).
+    Failures are recorded on the context and do not stop the step. The Aggregator
+    decides what to do if nothing succeeded.
     """
     agents: tuple[Agent, ...]
     timeout_s: float = 2.0
@@ -85,10 +85,10 @@ class Orchestrator:
 
     @staticmethod
     def _merge(base: Context, agents: Sequence[Agent], results: Sequence[AgentResult]) -> Context:
-        """Fold parallel outputs into one new context, in declared agent order (deterministic).
+        """Combine the parallel results into one context, in the order the agents were declared.
 
-        Each ok child appended its offers to `base.offers`; we take only what is new.
-        Failed/clarifying children contribute a Failure and no data.
+        Each ok agent added its offers after `base.offers`, so only the new ones are taken.
+        Agents that failed or asked for clarification add a Failure and no offers.
         """
         offers, failures = list(base.offers), list(base.failures)
         for agent, res in zip(agents, results):
@@ -100,7 +100,7 @@ class Orchestrator:
 
     async def _attempts(self, agent: Agent, ctx: Context, step: int, group: Optional[str],
                         timeout_s: float, t0: float, trace: Trace) -> AgentResult:
-        """Run one agent with a timeout; retry only retryable errors, up to max_retries."""
+        """Run one agent with a timeout and retry retryable errors up to max_retries times."""
         res = AgentResult.error(ctx, "not run")
         for attempt in range(1, self.max_retries + 2):
             start = (time.perf_counter() - t0) * 1000
@@ -108,7 +108,7 @@ class Orchestrator:
                 res = await asyncio.wait_for(agent.run(ctx), timeout=timeout_s)
             except asyncio.TimeoutError:
                 res = AgentResult.error(ctx, f"{agent.name}: timed out after {timeout_s:g}s", retryable=True)
-            except Exception as exc:  # an agent bug must not take down its siblings
+            except Exception as exc:  # one agent crashing should not affect the others
                 res = AgentResult.error(ctx, f"{agent.name}: {type(exc).__name__}: {exc}", retryable=True)
             end = (time.perf_counter() - t0) * 1000
             trace.entries.append(TraceEntry(
