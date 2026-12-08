@@ -1,9 +1,4 @@
-"""Immutable context passed between agents.
-
-Every agent receives a Context and returns a *new* one (via `with_`). Nothing is
-ever mutated in place, so parallel agents can all read the same snapshot safely
-and the orchestrator merges their outputs afterwards in one place.
-"""
+"""Immutable context passed between agents. Agents return a new one via `with_` instead of changing it."""
 from __future__ import annotations
 
 import dataclasses
@@ -48,11 +43,11 @@ class Context:
     response: Optional[str] = None
 
     def with_(self, **changes) -> "Context":
-        """Return a new Context with `changes` applied and the version bumped."""
+        """Copy with `changes` applied and the version bumped."""
         return dataclasses.replace(self, version=self.version + 1, **changes)
 
     def summary(self) -> str:
-        """One-line description used in the execution trace."""
+        """Short description for the trace."""
         parts = [f"v{self.version}"]
         if self.request:
             r = self.request
