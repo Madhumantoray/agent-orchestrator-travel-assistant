@@ -1,7 +1,7 @@
-"""Runs the scenarios from the problem statement and prints replies plus execution traces.
+"""Runs the demo scenarios and prints the replies and traces.
 
-    python demo.py            # all scenarios
-    python demo.py --json     # also dump the happy-path trace as JSON
+    python demo.py
+    python demo.py --json     # also prints the first trace as JSON
 """
 import asyncio
 import sys
@@ -9,7 +9,7 @@ from datetime import date
 
 from travel_orchestrator import MockProviderAgent as P, build_orchestrator
 
-TODAY = date(2026, 12, 8)  # fixed so output is reproducible
+TODAY = date(2026, 12, 8)  # fixed so the output is the same every run
 
 
 async def scenario(title, text, providers=None, timeout_s=0.6):
