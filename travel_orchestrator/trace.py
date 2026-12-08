@@ -1,4 +1,4 @@
-"""Execution trace: every agent attempt with timing, input/output summaries and group id."""
+"""Execution trace: each agent attempt with timing, input/output summaries and group id."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from typing import Optional
 @dataclass
 class TraceEntry:
     step: int
-    group: Optional[str]      # parallel group id, e.g. "G1"; None for sequential steps
+    group: Optional[str]      # parallel group id like "G1", None for sequential steps
     agent: str
     attempt: int
     start_ms: float           # relative to the start of the run
@@ -41,7 +41,7 @@ class Trace:
         return out
 
     def overlaps(self, group_id: str) -> bool:
-        """True if every agent in the group was running at the same instant (first attempts)."""
+        """True if the first attempts of the group were all running at the same time."""
         firsts = [e for e in self.group(group_id) if e.attempt == 1]
         return len(firsts) > 1 and max(e.start_ms for e in firsts) < min(e.end_ms for e in firsts)
 
