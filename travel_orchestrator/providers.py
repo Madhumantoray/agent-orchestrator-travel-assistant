@@ -1,4 +1,4 @@
-"""Mock provider agents. No network: latency is simulated with asyncio.sleep."""
+"""Mock providers. No network calls, latency is faked with asyncio.sleep."""
 from __future__ import annotations
 
 import asyncio
@@ -16,13 +16,12 @@ _CARRIERS = {
 
 
 class MockProviderAgent(Agent):
-    """One travel provider. `behavior` scripts what it does so failures are reproducible.
+    """A fake travel provider. `behavior` decides what it does:
 
-    behavior:
-      "ok"      respond after `latency_s`
-      "error"   raise a provider error after `latency_s`
-      "timeout" hang far longer than any sane timeout
-      "flaky"   fail the first `fail_times` calls, then succeed (exercises retry)
+      "ok"      answer after `latency_s`
+      "error"   return an error after `latency_s`
+      "timeout" hang for a very long time
+      "flaky"   fail the first `fail_times` calls, then succeed
     """
 
     def __init__(self, name: str, latency_s: float = 0.2, behavior: str = "ok", fail_times: int = 1):
