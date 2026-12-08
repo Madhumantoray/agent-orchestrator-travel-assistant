@@ -1,4 +1,4 @@
-"""Tests for the four problem-statement cases plus retry, merge and context behaviour."""
+"""Tests for the four cases in the problem statement, plus retry, merge and context behaviour."""
 import asyncio
 import dataclasses
 from datetime import date
@@ -16,7 +16,7 @@ def run(text, providers=None, timeout_s=0.5, max_retries=1):
     return asyncio.run(orch.run(text, today=TODAY))
 
 
-# --- Test case 1: happy path -------------------------------------------------------------
+# test case 1: happy path
 def test_happy_path_runs_providers_in_parallel_and_picks_cheapest():
     providers = [P("Provider A", 0.15), P("Provider B", 0.10), P("Provider C", 0.20)]
     res = run("Book a flight to Tokyo for December 1st", providers)
@@ -25,7 +25,7 @@ def test_happy_path_runs_providers_in_parallel_and_picks_cheapest():
     assert res.context.best.price_usd == min(o.price_usd for o in res.context.offers)
     assert "Tokyo" in res.reply and "Best option" in res.reply and "Comparison" in res.reply
     assert "Not all providers" not in res.reply
-    # parallelism: all three overlapped, and wall time ~ slowest (0.20s), far below the sum (0.45s)
+    # all three overlapped, so wall time is close to the slowest (0.20s), not the sum (0.45s)
     assert res.trace.overlaps("G1")
     assert res.trace.total_ms < 400
 
@@ -35,7 +35,7 @@ def test_date_rolls_to_next_year_when_already_past():
     assert res.context.request.travel_date == date(2027, 12, 1)
 
 
-# --- Test case 2: partial failure ---------------------------------------------------------
+# test case 2: partial failure
 @pytest.mark.parametrize("bad", ["error", "timeout"])
 def test_one_provider_fails_continue_with_two(bad):
     providers = [P("Provider A", 0.05), P("Provider B", 0.05), P("Provider C", 0.05, bad)]
@@ -45,7 +45,7 @@ def test_one_provider_fails_continue_with_two(bad):
     assert [f.agent for f in res.context.failures] == ["Provider C"]
     assert "Not all providers responded" in res.reply
     failed = [e for e in res.trace.entries if e.agent == "Provider C"]
-    assert [e.status for e in failed] == ["error", "error"]  # tried, retried once, gave up
+    assert [e.status for e in failed] == ["error", "error"]  # tried, retried once, then gave up
 
 
 def test_one_of_three_succeeds():
@@ -55,19 +55,19 @@ def test_one_of_three_succeeds():
     assert "I found 1 flight " in res.reply and "Comparison" not in res.reply
 
 
-# --- Test case 3: all fail ------------------------------------------------------------------
+# test case 3: all providers fail
 def test_all_providers_fail_returns_clear_error_without_hanging():
     providers = [P("Provider A", 0.05, "error"), P("Provider B", 0, "timeout"), P("Provider C", 0.05, "error")]
     res = run("Book a flight to Tokyo for December 1st", providers, timeout_s=0.2)
     assert res.status == "error"
     assert "couldn't get any results" in res.reply
     assert res.context.offers == () and len(res.context.failures) == 3
-    # bounded: 2 attempts x 0.2s timeout, run in parallel (not 3 providers x 2 attempts serially)
+    # 2 attempts x 0.2s timeout, in parallel, not one provider after another
     assert res.trace.total_ms < 700
     assert not any(e.agent == "Formatter" for e in res.trace.entries)
 
 
-# --- Test case 4: missing information ---------------------------------------------------------
+# test case 4: missing information
 def test_missing_information_asks_for_clarification_and_skips_providers():
     providers = [P("Provider A", 0.05), P("Provider B", 0.05), P("Provider C", 0.05)]
     res = run("I want to travel next month", providers)
@@ -83,7 +83,7 @@ def test_partially_missing_information_names_only_what_is_missing():
     assert res.status == "needs_clarification" and res.context.missing == ("date",)
 
 
-# --- Retry, merge, context ---------------------------------------------------------------------
+# retry, merge, context
 def test_flaky_provider_recovers_on_retry():
     flaky = P("Provider B", 0.02, "flaky", fail_times=1)
     res = run("Book a flight to Tokyo for December 1st", [P("Provider A", 0.02), flaky, P("Provider C", 0.02)])
@@ -99,7 +99,7 @@ def test_no_retry_when_disabled():
 def test_merge_order_is_deterministic_regardless_of_finish_order():
     res = run("Book a flight to Tokyo for December 1st",
               [P("Provider A", 0.15), P("Provider B", 0.01), P("Provider C", 0.08)])
-    # ranked by price afterwards, but the set must be identical either way
+    # offers get ranked later, but the set should be the same either way
     assert {o.provider for o in res.context.offers} == {"Provider A", "Provider B", "Provider C"}
 
 
