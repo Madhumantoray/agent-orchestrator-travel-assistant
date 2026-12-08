@@ -56,8 +56,8 @@ class Trace:
         lines = [f"TRACE  input={self.user_input!r}  total={self.total_ms:.0f}ms",
                  f"{'step':<5}{'grp':<5}{'agent':<16}{'try':<4}{'status':<21}{'start':>6}{'dur':>7}  timeline"]
         for e in self.entries:
-            a = int(e.start_ms / total * width)
-            b = max(a + 1, int(e.end_ms / total * width))
+            a = min(width - 1, int(e.start_ms / total * width))
+            b = min(width, max(a + 1, int(e.end_ms / total * width)))
             bar = " " * a + "#" * (b - a)
             lines.append(f"{e.step:<5}{e.group or '-':<5}{e.agent:<16}{e.attempt:<4}{e.status:<21}"
                          f"{e.start_ms:>5.0f}m{e.duration_ms:>6.0f}m  |{bar:<{width}}|")

@@ -10,11 +10,14 @@ from .providers import MockProviderAgent
 
 def build_orchestrator(providers: Optional[Sequence[Agent]] = None, timeout_s: float = 1.0,
                        max_retries: int = 1) -> Orchestrator:
-    providers = tuple(providers or (
-        MockProviderAgent("Provider A", 0.32),
-        MockProviderAgent("Provider B", 0.18),
-        MockProviderAgent("Provider C", 0.25),
-    ))
+    if providers is None:
+        providers = (
+            MockProviderAgent("Provider A", 0.32),
+            MockProviderAgent("Provider B", 0.18),
+            MockProviderAgent("Provider C", 0.25),
+        )
+    else:
+        providers = tuple(providers)
     return Orchestrator(
         [
             Sequential(ParserValidatorAgent()),

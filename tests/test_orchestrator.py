@@ -135,3 +135,38 @@ def test_extensible_add_fourth_provider():
     providers = [P(f"Provider {c}", 0.02) for c in "ABCD"]
     res = run("Book a flight to Tokyo for December 1st", providers)
     assert len(res.context.offers) == 4
+
+
+def test_origin_defaults_and_explicit_origin():
+    flight = run("Book a flight to Tokyo for December 1st", [P("Provider A", 0.01)])
+    hotel = run("Find me a hotel in Goa on Dec 20", [P("Provider A", 0.01)])
+    train = run("Book a train from Boston to NYC tomorrow", [P("Provider A", 0.01)])
+    assert flight.context.request.origin == "NYC"
+    assert hotel.context.request.origin is None
+    assert train.context.request.origin == "Boston"
+    assert train.context.request.destination == "NYC"
+
+
+def test_parsing_punctuation_abbreviations_and_leap_day():
+    r1 = run("Book a flight to Paris. Tomorrow", [P("Provider A", 0.01)])
+    r2 = run("Book a flight to Paris Dec. 20", [P("Provider A", 0.01)])
+    r3 = run("Book a flight to St. Louis tomorrow", [P("Provider A", 0.01)])
+    r4 = run("Book a flight to Paris on Feb 29", [P("Provider A", 0.01)])
+    assert r1.status == "ok" and r1.context.request.destination == "Paris"
+    assert r2.status == "ok" and r2.context.request.destination == "Paris"
+    assert r2.context.request.travel_date == date(2026, 12, 20)
+    assert r3.status == "ok" and r3.context.request.destination == "St. Louis"
+    assert r4.status == "ok" and r4.context.request.travel_date == date(2028, 2, 29)
+
+
+def test_vague_date_quotes_user_phrase():
+    res = run("Book a flight to Paris next week")
+    assert res.status == "needs_clarification"
+    assert '"next week" is too vague' in res.reply
+
+
+def test_empty_provider_list_is_respected():
+    res = run("Book a flight to Tokyo for December 1st", providers=[])
+    assert res.status == "error"
+    assert res.context.offers == ()
+    assert res.trace.groups() == {}

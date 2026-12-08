@@ -70,18 +70,19 @@ class ParserValidatorAgent(Agent):
             missing.append("date")
         if missing:
             ctx2 = ctx.with_(missing=tuple(missing))
-            return AgentResult.clarify(ctx2, self._question(missing, vague))
+            vague_phrase = parsing.find_vague_date(text) if vague else None
+            return AgentResult.clarify(ctx2, self._question(missing, vague_phrase))
 
         origin = parsing.parse_origin(text) or (self.default_origin if kind != "hotel" else None)
         req = TravelRequest(kind, dest, when, origin)
         return AgentResult.ok(ctx.with_(request=req))
 
     @staticmethod
-    def _question(missing: list[str], vague_date: bool) -> str:
+    def _question(missing: list[str], vague_phrase: Optional[str]) -> str:
         asks = {
             "type": "what you want to book (flight, hotel or train)",
             "destination": "where you want to go",
-            "date": "an exact travel date" + (' ("next month" is too vague)' if vague_date else ""),
+            "date": "an exact travel date" + (f' ("{vague_phrase}" is too vague)' if vague_phrase else ""),
         }
         parts = [asks[m] for m in missing]
         joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]

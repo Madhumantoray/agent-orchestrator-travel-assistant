@@ -20,7 +20,7 @@ TYPE_WORDS = {
 _STOP = {
     "for", "on", "from", "next", "this", "tomorrow", "today", "with", "by", "at",
     "and", "please", "under", "in", "around", "via", "leaving", "departing",
-    "returning", "after", "before", "to", "the", "of",
+    "returning", "after", "before", "to", "the", "of", "weekend",
 } | set(MONTHS) | set(WEEKDAYS)
 # Words that follow "to" in "I want to travel ..." and are not places.
 _NOT_A_PLACE = {
@@ -39,6 +39,20 @@ def parse_type(text: str) -> Optional[str]:
     return None
 
 
+def _format_place_word(word: str) -> str:
+    if word.isupper() and len(word) <= 3:
+        return word
+    if word.islower() or word.isupper():
+        return word.capitalize()
+    return word[0].upper() + word[1:]
+
+
+def _strip_sentence_dot(word: str) -> str:
+    if word.endswith(".") and not re.fullmatch(r"(?:[A-Za-z]\.){2,}|[A-Za-z]{1,2}\.", word):
+        return word[:-1]
+    return word
+
+
 def _place_after(text: str, keywords: set[str]) -> Optional[str]:
     tokens = re.findall(r"[A-Za-z][\w'.-]*|\d+", text)
     for i, tok in enumerate(tokens):
@@ -46,12 +60,12 @@ def _place_after(text: str, keywords: set[str]) -> Optional[str]:
             continue
         place: list[str] = []
         for nxt in tokens[i + 1:]:
-            low = nxt.lower()
-            if low in _STOP or nxt.isdigit():
+            clean = nxt.rstrip(".")
+            if clean.lower() in _STOP or nxt.isdigit():
                 break
-            place.append(nxt)
+            place.append(_strip_sentence_dot(nxt))
         if place and place[0].lower() not in _NOT_A_PLACE:
-            return " ".join(w.capitalize() for w in place)
+            return " ".join(_format_place_word(w) for w in place)
     return None
 
 
@@ -64,11 +78,14 @@ def parse_origin(text: str) -> Optional[str]:
 
 
 def _roll_forward(month: int, day: int, today: date) -> Optional[date]:
-    try:
-        d = date(today.year, month, day)
-    except ValueError:
-        return None
-    return d if d >= today else date(today.year + 1, month, day) if _valid(today.year + 1, month, day) else None
+    max_ahead = 8 if (month, day) == (2, 29) else 1
+    for offset in range(max_ahead + 1):
+        year = today.year + offset
+        if _valid(year, month, day):
+            d = date(year, month, day)
+            if d >= today:
+                return d
+    return None
 
 
 def _valid(y: int, m: int, d: int) -> bool:
@@ -77,6 +94,11 @@ def _valid(y: int, m: int, d: int) -> bool:
         return True
     except ValueError:
         return False
+
+
+def find_vague_date(text: str) -> Optional[str]:
+    m = re.search(r"\b(?:next|this)\s+(?:month|week|weekend|year)\b", text.lower())
+    return m.group(0) if m else None
 
 
 def parse_date(text: str, today: date) -> tuple[Optional[date], bool]:
@@ -99,6 +121,6 @@ def parse_date(text: str, today: date) -> tuple[Optional[date], bool]:
     if m:
         ahead = (WEEKDAYS[m.group(1)] - today.weekday()) % 7 or 7
         return today + timedelta(days=ahead), False
-    if re.search(r"\b(next|this)\s+(month|week|year)\b", t):
+    if find_vague_date(t):
         return None, True
     return None, False
