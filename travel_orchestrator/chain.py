@@ -1,4 +1,4 @@
-"""Default chain: ParserValidator -> [Provider A | Provider B | Provider C] -> Aggregator -> Formatter."""
+"""Default chain: ParserValidator, then Providers A/B/C in parallel, then Aggregator, then Formatter."""
 from __future__ import annotations
 
 from typing import Optional, Sequence
