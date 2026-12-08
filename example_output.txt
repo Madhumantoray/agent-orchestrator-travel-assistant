@@ -1,0 +1,155 @@
+====================================================================================================
+1. Happy path: 3 providers in parallel
+====================================================================================================
+TRACE  input='Book a flight to Tokyo for December 1st'  total=323ms
+step grp  agent           try status                start    dur  timeline
+1    -    ParserValidator 1   ok                       0m     1m  |#                                   |
+      in : v0
+      out: v1 req=flight->Tokyo 2027-12-01
+2    G1   Provider B      1   ok                       1m   181m  |####################                |
+      in : v1 req=flight->Tokyo 2027-12-01
+      out: v2 req=flight->Tokyo 2027-12-01 offers=1
+2    G1   Provider C      1   ok                       1m   251m  |############################        |
+      in : v1 req=flight->Tokyo 2027-12-01
+      out: v2 req=flight->Tokyo 2027-12-01 offers=1
+2    G1   Provider A      1   ok                       1m   321m  |################################### |
+      in : v1 req=flight->Tokyo 2027-12-01
+      out: v2 req=flight->Tokyo 2027-12-01 offers=1
+3    -    Aggregator      1   ok                     323m     0m  |                                   #|
+      in : v2 req=flight->Tokyo 2027-12-01 offers=3
+      out: v3 req=flight->Tokyo 2027-12-01 offers=3 best=Air France $438
+4    -    Formatter       1   ok                     323m     0m  |                                   #|
+      in : v3 req=flight->Tokyo 2027-12-01 offers=3 best=Air France $438
+      out: v4 req=flight->Tokyo 2027-12-01 offers=3 best=Air France $438 response=set
+group G1: 3 agents ran concurrently=True; wall 321ms vs 753ms if run one after another (incl. retries)
+
+STATUS: ok
+REPLY:
+I found 3 flights to Tokyo on Dec 1.
+Best option: Air France $438 (6h 30m, 1 stop)
+Comparison:
+  - Air France (via Provider A): $438, 6h 30m, 1 stop
+  - Delta (via Provider B): $438, 6h 45m, direct
+  - United (via Provider C): $542, 7h 15m, direct
+
+====================================================================================================
+2. Partial failure: Provider B times out, A and C still answer
+====================================================================================================
+TRACE  input='Book me a flight to Paris next Friday'  total=1203ms
+step grp  agent           try status                start    dur  timeline
+1    -    ParserValidator 1   ok                       0m     1m  |#                                   |
+      in : v0
+      out: v1 req=flight->Paris 2026-12-11
+2    G1   Provider C      1   ok                       1m   251m  |#######                             |
+      in : v1 req=flight->Paris 2026-12-11
+      out: v2 req=flight->Paris 2026-12-11 offers=1
+2    G1   Provider A      1   ok                       1m   321m  |#########                           |
+      in : v1 req=flight->Paris 2026-12-11
+      out: v2 req=flight->Paris 2026-12-11 offers=1
+2    G1   Provider B      1   error                    1m   602m  |##################                  |
+      in : v1 req=flight->Paris 2026-12-11
+      out: -   ERROR: Provider B: timed out after 0.6s
+2    G1   Provider B      2   error                  602m   601m  |                  ################# |
+      in : v1 req=flight->Paris 2026-12-11
+      out: -   ERROR: Provider B: timed out after 0.6s
+3    -    Aggregator      1   ok                    1203m     0m  |                                   #|
+      in : v2 req=flight->Paris 2026-12-11 offers=2 failures=1
+      out: v3 req=flight->Paris 2026-12-11 offers=2 failures=1 best=United $468
+4    -    Formatter       1   ok                    1203m     0m  |                                   #|
+      in : v3 req=flight->Paris 2026-12-11 offers=2 failures=1 best=United $468
+      out: v4 req=flight->Paris 2026-12-11 offers=2 failures=1 best=United $468 response=set
+group G1: 3 agents ran concurrently=True; wall 1203ms vs 1774ms if run one after another (incl. retries)
+
+STATUS: ok
+REPLY:
+I found 2 flights to Paris on Dec 11.
+Best option: United $468 (6h 45m, 1 stop)
+Comparison:
+  - United (via Provider C): $468, 6h 45m, 1 stop
+  - Air France (via Provider A): $569, 7h 15m, direct
+Note: Not all providers responded
+
+====================================================================================================
+3. Flaky provider: Provider B fails once, retry succeeds
+====================================================================================================
+TRACE  input='Find me a hotel in Goa on Dec 20'  total=362ms
+step grp  agent           try status                start    dur  timeline
+1    -    ParserValidator 1   ok                       0m     0m  |#                                   |
+      in : v0
+      out: v1 req=hotel->Goa 2026-12-20
+2    G1   Provider B      1   error                    0m   180m  |#################                   |
+      in : v1 req=hotel->Goa 2026-12-20
+      out: -   ERROR: Provider B: upstream API returned 503
+2    G1   Provider C      1   ok                       0m   251m  |########################            |
+      in : v1 req=hotel->Goa 2026-12-20
+      out: v2 req=hotel->Goa 2026-12-20 offers=1
+2    G1   Provider A      1   ok                       0m   321m  |###############################     |
+      in : v1 req=hotel->Goa 2026-12-20
+      out: v2 req=hotel->Goa 2026-12-20 offers=1
+2    G1   Provider B      2   ok                     181m   181m  |                 ################## |
+      in : v1 req=hotel->Goa 2026-12-20
+      out: v2 req=hotel->Goa 2026-12-20 offers=1
+3    -    Aggregator      1   ok                     362m     0m  |                                   #|
+      in : v2 req=hotel->Goa 2026-12-20 offers=3
+      out: v3 req=hotel->Goa 2026-12-20 offers=3 best=City Inn $152
+4    -    Formatter       1   ok                     362m     0m  |                                   #|
+      in : v3 req=hotel->Goa 2026-12-20 offers=3 best=City Inn $152
+      out: v4 req=hotel->Goa 2026-12-20 offers=3 best=City Inn $152 response=set
+group G1: 3 agents ran concurrently=True; wall 362ms vs 934ms if run one after another (incl. retries)
+
+STATUS: ok
+REPLY:
+I found 3 hotels in Goa on Dec 20.
+Best option: City Inn $152 (per night)
+Comparison:
+  - City Inn (via Provider B): $152, per night
+  - Harbor Suites (via Provider C): $191, per night
+  - Grand Plaza (via Provider A): $233, per night
+
+====================================================================================================
+4. All providers fail: clear error, no hang
+====================================================================================================
+TRACE  input='Book a flight to Rome tomorrow'  total=1203ms
+step grp  agent           try status                start    dur  timeline
+1    -    ParserValidator 1   ok                       0m     0m  |#                                   |
+      in : v0
+      out: v1 req=flight->Rome 2026-12-09
+2    G1   Provider A      1   error                    0m   100m  |###                                 |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider A: upstream API returned 503
+2    G1   Provider C      1   error                    0m   100m  |###                                 |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider C: upstream API returned 503
+2    G1   Provider A      2   error                  101m   100m  |   ###                              |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider A: upstream API returned 503
+2    G1   Provider C      2   error                  101m   100m  |   ###                              |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider C: upstream API returned 503
+2    G1   Provider B      1   error                    0m   602m  |##################                  |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider B: timed out after 0.6s
+2    G1   Provider B      2   error                  602m   601m  |                  ################# |
+      in : v1 req=flight->Rome 2026-12-09
+      out: -   ERROR: Provider B: timed out after 0.6s
+3    -    Aggregator      1   error                 1203m     0m  |                                   #|
+      in : v2 req=flight->Rome 2026-12-09 failures=3
+      out: -   ERROR: Sorry, I couldn't get any results right now (Provider A, Provider B, Provider C did not respond). Please try again in a moment.
+group G1: 3 agents ran concurrently=True; wall 1203ms vs 1604ms if run one after another (incl. retries)
+
+STATUS: error
+REPLY:
+Sorry, I couldn't get any results right now (Provider A, Provider B, Provider C did not respond). Please try again in a moment.
+
+====================================================================================================
+5. Missing information: asks for clarification, providers never called
+====================================================================================================
+TRACE  input='I want to travel next month'  total=0ms
+step grp  agent           try status                start    dur  timeline
+1    -    ParserValidator 1   needs_clarification      0m     0m  |##################################  |
+      in : v0
+      out: v1 missing=type,destination,date
+
+STATUS: needs_clarification
+REPLY:
+I need a bit more information. Please tell me what you want to book (flight, hotel or train), where you want to go and an exact travel date ("next month" is too vague).
