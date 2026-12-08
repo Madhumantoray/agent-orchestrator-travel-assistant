@@ -1,4 +1,4 @@
-"""Agent interface plus the non-provider agents (parser/validator, aggregator, formatter)."""
+"""Agent base class plus the parser, aggregator and formatter agents."""
 from __future__ import annotations
 
 import abc
@@ -9,7 +9,7 @@ from typing import Optional
 from . import parsing
 from .context import Context, TravelRequest
 
-DEFAULT_ORIGIN = "NYC"  # assumption: used for flights/trains when the user gives no origin
+DEFAULT_ORIGIN = "NYC"  # used for flights and trains when the user gives no origin
 
 
 class Status(str, Enum):
@@ -23,7 +23,7 @@ class AgentResult:
     status: Status
     context: Context
     message: str = ""
-    retryable: bool = False   # only meaningful for ERROR: may the orchestrator retry?
+    retryable: bool = False   # only used for ERROR: can the orchestrator retry?
 
     @classmethod
     def ok(cls, ctx: Context) -> "AgentResult":
@@ -39,7 +39,7 @@ class AgentResult:
 
 
 class Agent(abc.ABC):
-    """Common interface: take a Context, return an AgentResult holding a NEW Context."""
+    """Takes a Context and returns an AgentResult with a new Context."""
 
     name: str = "agent"
 
@@ -48,7 +48,7 @@ class Agent(abc.ABC):
 
 
 class ParserValidatorAgent(Agent):
-    """Extracts type/destination/date/origin and validates that nothing required is missing."""
+    """Extracts type, destination, date and origin, and checks nothing required is missing."""
 
     name = "ParserValidator"
 
@@ -90,7 +90,7 @@ class ParserValidatorAgent(Agent):
 
 
 class AggregatorAgent(Agent):
-    """Ranks whatever the providers returned. Works for 1, 2 or 3 results; errors on 0."""
+    """Ranks the offers. Errors if there are none."""
 
     name = "Aggregator"
 
@@ -107,7 +107,7 @@ class AggregatorAgent(Agent):
 
 
 class FormatterAgent(Agent):
-    """Turns the final context into the user-facing reply."""
+    """Builds the reply text."""
 
     name = "Formatter"
 
