@@ -1,4 +1,4 @@
-"""Naive rule-based natural language extraction (no LLM, by design)."""
+"""Simple rule-based text parsing (no LLM)."""
 from __future__ import annotations
 
 import calendar
@@ -22,7 +22,7 @@ _STOP = {
     "and", "please", "under", "in", "around", "via", "leaving", "departing",
     "returning", "after", "before", "to", "the", "of", "weekend",
 } | set(MONTHS) | set(WEEKDAYS)
-# Words that follow "to" in "I want to travel ..." and are not places.
+# words that can follow "to" (as in "I want to travel") but are not places
 _NOT_A_PLACE = {
     "travel", "go", "fly", "book", "get", "see", "visit", "stay", "be", "take",
     "plan", "make", "find", "a", "an", "the", "me", "us", "my", "some", "something",
